@@ -11,7 +11,7 @@ All scores in `docs/EXPERIMENTS.md` can be regenerated from this repository. Tra
 3. **Features:** `python src/preprocess.py` writes `data/pm25_features.csv.gz` and checks `splits/scaler.json`. The splits in `splits/splits_frozen.json` are frozen.
 4. **Baselines (validation):** `python src/baseline_persistence.py` then `python src/baseline_ridge.py`.
 5. **Neural runs (validation):** `python src/run_experiments.py --group ladder|arch|remove_one|combo --who <name>`; use `--dry-run` to print the commands. Each run appends to `results/runs_<name>.csv` with its `code_commit` and the data hash. A single run: `python src/train.py --model gru|lstm|transformer --scenario A|B --config full --seed 0`.
-6. **Final test and quantile models:** `python src/run_experiments.py --group quantile_final` (post-hoc; see `docs/FINAL_MODELS.md`); each run with `--final` scores the test set once and saves `results/predictions/*-final.csv.gz`.
+6. **Final test (run once, after the models were frozen):** `python src/baseline_test.py` and `python src/run_experiments.py --group final`; then the post-hoc quantile models with `--group quantile_final` (see `docs/FINAL_MODELS.md`). Runs with `--final` score the test set once and save `results/predictions/*-final.csv.gz`.
 7. **Summary tables:** `python src/make_tables.py` writes `results/summary_tables.md`; see `docs/EXPERIMENTS.md` and `docs/FAILURE_ANALYSIS.md` (`python src/failure_analysis.py`).
 
 ## Dashboards
@@ -21,4 +21,4 @@ All scores in `docs/EXPERIMENTS.md` can be regenerated from this repository. Tra
 ## Observation log
 `src/collect_observations.py` collects real hourly readings (GitHub Actions, secret `OPENAQ_API_KEY`); see `docs/OBSERVATION_LOG.md`. Files are in `observations/`.
 
-Limits: results can differ in the last digits on a different GPU or PyTorch version. The test set is not used by any of the steps above.
+Limits: results can differ in the last digits on a different GPU or PyTorch version. Steps 1 to 5 never touch the test set; only step 6 does, and it is run once per frozen model.
