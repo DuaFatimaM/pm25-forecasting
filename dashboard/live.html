@@ -68,9 +68,40 @@ details>summary{cursor:pointer;font-weight:600;padding:8px 0}
 .fill{display:block;height:100%}
 .mark{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--ink)}
 .val{text-align:right}
+#bg{position:fixed;inset:0;z-index:-1;background:var(--surface) center/cover no-repeat}
+.card,details,.side{background:rgba(255,255,255,.92)}
+header,.bar,.tl,input[type=range],h2.plain{background:rgba(255,255,255,.9);border-radius:10px;padding:6px 10px}
+.page{display:grid;grid-template-columns:240px minmax(0,980px) 240px;gap:4px;justify-content:center;align-items:start}
+.page .wrap{margin:0;width:100%;grid-column:2;grid-row:1}
+.side{margin:16px 8px;border-radius:14px;padding:12px 14px;font-size:12.5px;box-shadow:var(--shadow);grid-row:1}
+.side h2{font-size:15px;margin:0 0 6px}.side h3{font-size:13px;margin:10px 0 2px}
+.side p{margin:0 0 6px}.side ul{margin:0;padding-left:16px}.side li{margin-bottom:4px}
+.left{grid-column:1}.right{grid-column:3}
+.foot{margin:0;color:var(--ink)}
+@media(max-width:1300px){.page{display:block}.page .wrap{margin:0 auto}.side{max-width:948px;margin:0 auto 14px}}
 </style>
 </head>
 <body>
+<div id="bg" aria-hidden="true"></div>
+<div class="page">
+<aside class="side left">
+<h2>How to use</h2>
+<h3>Controls</h3>
+<ul>
+<li><b>City menu:</b> choose a city. The background picture changes with it.</li>
+<li><b>1 h / 24 h arrows and slider:</b> move back or forward in time.</li>
+<li><b>Play:</b> steps forward hour by hour. Press again to pause.</li>
+<li><b>Next alert:</b> jumps to the next time this city's middle forecast first reaches the alert level.</li>
+<li><b>Gauge / Bar chart:</b> one city, or all cities side by side.</li>
+</ul>
+<h3>Forecast cards</h3>
+<p>The large number is the middle forecast. The 80% range is where the model expects the value to fall about 8 times in 10, though it is not always that accurate.</p>
+<ul><li><b>Alert:</b> the middle forecast reaches the alert level.</li><li><b>Watch:</b> only the top of the range reaches it.</li><li><b>OK:</b> neither does.</li></ul>
+<h3>Trend chart</h3>
+<ul><li>Solid black line: measured.</li><li>Blue dots: forecasts. Pale bars: 80% range.</li><li>Dashed line and hollow circles: what happened later (replay only).</li><li>Point at the chart to read values.</li></ul>
+<h3>Details</h3>
+<p>Open it to compare cities and past forecasts with what was measured. Lines close together mean a smaller error.</p>
+</aside>
 <div class="wrap">
 <header>
   <h1>PM2.5 forecast dashboard &middot; live</h1>
@@ -106,7 +137,7 @@ details>summary{cursor:pointer;font-weight:600;padding:8px 0}
   </div>
 </div>
 
-<h2 style="font-size:15px;margin:0 0 6px">Forecast from the model</h2>
+<h2 class="plain" style="font-size:15px;margin:0 0 6px">Forecast from the model</h2>
 <div class="fcs" id="fcs"></div>
 
 <div class="card" style="margin-bottom:12px">
@@ -133,7 +164,11 @@ details>summary{cursor:pointer;font-weight:600;padding:8px 0}
   <p class="note" id="mcap"></p>
   <table id="mtbl"></table>
 </details>
+</div>
+<aside class="side right">
+<h2>About this forecast</h2>
 <div class="foot" id="foot"></div>
+</aside>
 </div>
 
 <script src="gru.js"></script>
@@ -288,10 +323,11 @@ function metrics(){
   $('mcap').innerHTML='Ensemble of '+D.meta.seeds+' seeds, scored over every test hour. MAE in &micro;g/m&sup3;; coverage = share of observations inside the 80% interval (nominal 0.80); recall and precision refer to hours above '+THR+' &micro;g/m&sup3;, for the Alert rule (median) and the Watch rule (q90). Seen cities were in training (other years); unseen cities never.';
   $('mtbl').innerHTML='<tr><th>Cities</th><th>Horizon</th><th>Hours</th><th>MAE</th><th>Coverage</th><th>Share above '+THR+'</th><th>Alert recall</th><th>Alert precision</th><th>Watch recall</th><th>Watch precision</th></tr>'+
    D.meta.metrics.map(r=>{const f=v=>v===null?'-':v.toFixed(2);return `<tr><td>${PLUR[r.use]}</td><td>+${r.h} h</td><td>${r.n}</td><td>${r.mae.toFixed(1)}</td><td>${f(r.cov)}</td><td>${f(r.ext)}</td><td>${f(r.rec_md)}</td><td>${f(r.prec_md)}</td><td>${f(r.rec_q90)}</td><td>${f(r.prec_q90)}</td></tr>`;}).join('');
-  $('foot').innerHTML='Model: '+D.meta.model+' (multi-quantile pinball loss, outputs q10/q50/q90 at +6/+12/+24 h), training set '+D.meta.scenario+', mean of '+D.meta.seeds+' seeds. Times are Pakistan time (PKT, UTC+5). PM2.5 readings are the dataset’s hourly values (OpenAQ); weather is ERA5. Category bands follow the Pakistani AQI-style PM2.5 scale. These test results are post-hoc and reported as they are (docs/FINAL_MODELS.md). This page replays saved forecasts and does not fetch live data.';
+  $('foot').innerHTML='<h3>Model</h3><p>'+D.meta.model+', trained on set '+D.meta.scenario+', mean of '+D.meta.seeds+' seeds. Multi-quantile pinball loss; outputs q10, q50 and q90 at +6, +12 and +24 h.</p><h3>Data</h3><p>PM2.5: hourly values from the dataset (OpenAQ).<br>Weather: ERA5.<br>Times: Pakistan time (PKT, UTC+5).</p><h3>Categories</h3><p>Pakistani AQI-style PM2.5 scale.</p><h3>Please note</h3><p>Saved forecasts, not live data. Test results are post-hoc and reported as they are (docs/FINAL_MODELS.md).</p>';
 }
 
 function render(){
+  $('bg').style.backgroundImage='linear-gradient(rgba(242,246,251,.35),rgba(242,246,251,.35)),url(img/'+C[ci].name+'.jpg)';
   sl.value=t;$('when').textContent=when(t);$('city').value=ci;
   document.querySelectorAll('#hz button').forEach(b=>b.classList.toggle('on',+b.dataset.h===hz));
   top();bars();chartNow();chartTrack();allTable();
@@ -305,7 +341,7 @@ $('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').inner
 function onset(c,from){for(let i=from;i<=hi;i++){if(worst(c,i)===2&&worst(c,i-1)<2)return i;}return -1;}
 $('nextalert').onclick=()=>{const i=onset(C[ci],t+1);if(i<0){$('note1').textContent='No further alerts for '+C[ci].name+' in the test period.';return;}$('note1').textContent='';t=i;render();};
 t=hi;
-$('mcap').textContent='';$('mtbl').innerHTML='<tr><td>Test-period accuracy is shown in the replay dashboard (index.html). The live page has no ground truth for the future hours it forecasts.</td></tr>';$('foot').innerHTML='Model: GRU, trained on set B (Pakistan plus international cities) with the multi-quantile loss, mean of '+D.meta.models.length+' seeds, running in the browser (dashboard/gru.js, checked against PyTorch). PM2.5 is the mean of the 10 most recently active OpenAQ monitors per city, hourly, spikes above 1000 removed; missing hours are left missing and handled by the same fill-for-3-hours rule as in training. Weather is the Open-Meteo forecast-model analysis, not ERA5 as in training, so small shifts are possible. Times are Pakistan time (PKT, UTC+5). Research prototype, not an official air-quality product.';render();
+$('mcap').textContent='';$('mtbl').innerHTML='<tr><td>Test-period accuracy is shown in the replay dashboard (index.html). The live page has no ground truth for the future hours it forecasts.</td></tr>';$('foot').innerHTML='<h3>Model</h3><p>GRU trained on set B with the multi-quantile loss, mean of '+D.meta.models.length+' seeds, running in the browser.</p><h3>Data</h3><p>PM2.5: mean of the 10 most recently active OpenAQ monitors per city, hourly; spikes above 1000 removed; missing hours filled for up to 3 hours, as in training.<br>Weather: Open-Meteo, not ERA5 as in training, so small shifts are possible.<br>Times: Pakistan time (PKT, UTC+5).</p><h3>Please note</h3><p>Research prototype, not an official air-quality product.</p>';render();
 })();
 </script>
 </body>
