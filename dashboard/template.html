@@ -62,6 +62,12 @@ details>summary{cursor:pointer;font-weight:600;padding:8px 0}
 .foot{color:var(--ink2);font-size:12px;margin-top:18px}
 .hz{display:inline-flex;gap:4px;margin-left:6px}
 .sub2{font-size:13px;margin:14px 0 4px;font-weight:600}
+.brow{display:grid;grid-template-columns:90px 1fr 118px;gap:8px;align-items:center;width:100%;border:0;padding:8px 4px;font-size:13px;text-align:left}
+.brow.on{font-weight:700;background:var(--surface)}
+.track{position:relative;height:14px;background:var(--grid)}
+.fill{display:block;height:100%}
+.mark{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--ink)}
+.val{text-align:right}
 </style>
 </head>
 <body>
@@ -86,9 +92,13 @@ details>summary{cursor:pointer;font-weight:600;padding:8px 0}
 <div class="grid" style="margin-top:12px">
   <div class="card gauge">
     <h2>PM2.5 now</h2>
+    <div class="hz" role="group" aria-label="Choose view"><button id="vg" class="on" aria-pressed="true">Gauge</button><button id="vb" aria-pressed="false">Bar chart: all cities</button></div>
+    <div id="gview">
     <svg id="gauge" viewBox="0 0 360 270" role="img" aria-label="PM2.5 gauge"></svg>
     <div class="cat" id="gcat"></div>
     <div class="asof" id="gasof"></div>
+    </div>
+    <div id="bview" hidden></div>
   </div>
   <div class="card">
     <h2>Weather now</h2>
@@ -158,6 +168,21 @@ const sl=$('slider');sl.min=lo;sl.max=hi;sl.step=1;
 $('thr').textContent=THR;
 $('mode').innerHTML='<b>Replay mode</b>: saved test-period forecasts, '+D.meta.first.slice(0,10)+' to '+D.meta.last.slice(0,10)+'. Not a live feed.';
 $('alertnote').innerHTML='<b>Alert</b> = the median forecast of any horizon reaches '+THR+' &micro;g/m&sup3;. <b>Watch</b> = only the upper bound (q90) reaches it. In the test period about 7% of hours are above '+THR+', so most Watch levels are false alarms (see the accuracy table).';
+
+// ---------- bar chart of all cities (same hour as the gauge)
+function bars(){
+  const rows=C.map((c,k)=>({c,k,o:curObs(c,t)})).sort((a,b)=>(b.o?b.o.v:-1)-(a.o?a.o.v:-1));
+  const max=Math.max(THR*1.2,...rows.map(r=>r.o?r.o.v:0));
+  $('bview').innerHTML=rows.map(r=>{const v=r.o?r.o.v:null,k=v===null?null:cat(v);
+    return `<button class="brow${r.k===ci?' on':''}" data-k="${r.k}"><span>${r.c.name}</span><span class="track"><span class="fill" style="width:${v===null?0:(v/max*100).toFixed(1)}%;background:${k?k[3]:'none'}"></span><span class="mark" style="left:${(THR/max*100).toFixed(1)}%"></span></span><span class="val">${v===null?'no reading':v+' · '+k[2]}</span></button>`;}).join('')
+    +`<div class="asof">µg/m³ at ${when(t)}. Dashed line: alert threshold ${THR}. Select a city to show it.</div>`;
+  $('bview').querySelectorAll('.brow').forEach(b=>b.onclick=()=>{ci=+b.dataset.k;render();});
+}
+function view(bar){
+  $('gview').hidden=bar;$('bview').hidden=!bar;
+  [['vg',!bar],['vb',bar]].forEach(([id,on])=>{$(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',on);});
+}
+$('vg').onclick=()=>view(false);$('vb').onclick=()=>view(true);
 
 // ---------- gauge
 function arc(cx,cy,r,v0,v1,MAX){const a=v=>Math.PI*(1-Math.min(v,MAX)/MAX),p=v=>[cx+r*Math.cos(a(v)),cy-r*Math.sin(a(v))];const [x0,y0]=p(v0),[x1,y1]=p(v1);return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;}
@@ -267,7 +292,7 @@ function metrics(){
 function render(){
   sl.value=t;$('when').textContent=when(t);$('city').value=ci;
   document.querySelectorAll('#hz button').forEach(b=>b.classList.toggle('on',+b.dataset.h===hz));
-  top();chartNow();chartTrack();allTable();
+  top();bars();chartNow();chartTrack();allTable();
 }
 const go=d=>{t=Math.max(lo,Math.min(hi,t+d));render();};
 sl.oninput=()=>{t=+sl.value;render();};
